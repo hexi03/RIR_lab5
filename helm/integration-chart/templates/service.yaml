@@ -1,0 +1,19 @@
+{{- range .Values.services }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "integration-chart.fullname" $ }}-{{ .name }}
+  labels:
+    app: {{ include "integration-chart.fullname" $ }}-{{ .name }}
+spec:
+  type: {{ .type | default "ClusterIP" }}
+  selector:
+    app: {{ include "integration-chart.fullname" $ }}-{{ .name }}
+  ports:
+    - port: {{ .port }}
+      targetPort: {{ .port }}
+      {{- if .nodePort }}
+      nodePort: {{ .nodePort }}
+      {{- end }}
+{{- end }}

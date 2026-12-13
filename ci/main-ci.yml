@@ -1,0 +1,77 @@
+name: CI-CD Pipeline
+
+# Триггеры: push в main и ручной запуск (как в методичке ЛР5)
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  # Этап 1: сборка образов всех 4 сервисов и интеграционный тест
+  # (docker compose имитирует кластерную сеть по DNS-именам)
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build Docker images (crm, gateway, billing, notification)
+        run: bash app/build_all.sh 1.0
+
+      - name: Start services via docker compose
+        run: docker compose -f app/docker-compose.yml up -d
+
+      - name: Run integration tests (6 test cases)
+        run: |
+          sleep 8
+          CRM_URL=http://127.0.0.1:8000 NOTIF_URL=http://127.0.0.1:8003 \
+            bash app/test_integration.sh
+
+      - name: Stop compose
+        if: always()
+        run: docker compose -f app/docker-compose.yml down
+
+  # Этап 2: публикация образов и деплой в Kubernetes (по методичке).
+  # ВНИМАНИЕ: облачные раннеры GitHub не могут достучаться до
+  # локального minikube, поэтому job по умолчанию пропускается
+  # (переменная репозитория DEPLOY_ENABLED). Включайте её, когда
+  # кластер доступен из сети (облачный кластер) и настроены секреты
+  # DOCKERHUB_USERNAME, DOCKERHUB_PASSWORD, KUBE_CONFIG.
+  publish-and-deploy:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: vars.DEPLOY_ENABLED == 'true'
+    environment: production
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Docker Login (Docker Hub)
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      - name: Push images to registry
+        run: |
+          for svc in crm gateway billing notification; do
+            docker tag integration/$svc:1.0 \
+              ${{ secrets.DOCKERHUB_USERNAME }}/integration-$svc:1.0
+            docker push ${{ secrets.DOCKERHUB_USERNAME }}/integration-$svc:1.0
+          done
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - name: Configure kubectl
+        uses: azure/k8s-set-context@v4
+        with:
+          method: kubeconfig
+          kubeconfig: ${{ secrets.KUBE_CONFIG }}
+
+      - name: Deploy to Kubernetes (Helm)
+        run: |
+          helm upgrade --install integration-release helm/integration-chart \
+            --namespace prod --create-namespace

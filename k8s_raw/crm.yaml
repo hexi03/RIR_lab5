@@ -1,0 +1,51 @@
+# ЛР5. CRM-сервис: Deployment + Service (NodePort для доступа с хоста)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: integration-crm
+  labels:
+    app: integration-crm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: integration-crm
+  template:
+    metadata:
+      labels:
+        app: integration-crm
+    spec:
+      containers:
+        - name: crm
+          image: integration/crm:1.0   # локальный образ minikube
+          imagePullPolicy: Never       # не ходить в registry
+          ports:
+            - containerPort: 8000
+          env:
+            - name: GATEWAY_URL        # DNS-имя Service в кластере
+              value: http://integration-gateway:8001
+            - name: NOTIFY_URL
+              value: http://integration-notification:8003
+          readinessProbe:              # готовность /health
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:               # живость /health
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: integration-crm
+  labels:
+    app: integration-crm
+spec:
+  type: NodePort                       # доступ с хоста: $(minikube ip):30080
+  selector:
+    app: integration-crm
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30080

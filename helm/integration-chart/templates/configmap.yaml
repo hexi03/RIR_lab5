@@ -1,0 +1,12 @@
+# Адреса сервисов для env всех подов: в кластере компоненты находят
+# друг друга по DNS-именам Service (вместо localhost из ЛР3).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "integration-chart.fullname" $ }}-urls
+  labels:
+    app: {{ include "integration-chart.fullname" $ }}
+data:
+  GATEWAY_URL: http://{{ include "integration-chart.fullname" $ }}-gateway:8001
+  NOTIFY_URL: http://{{ include "integration-chart.fullname" $ }}-notification:8003
+  BILLING_URL: http://{{ include "integration-chart.fullname" $ }}-billing:8002

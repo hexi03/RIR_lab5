@@ -1,0 +1,30 @@
+# ЛР5. Локальная проверка контейнеризованных сервисов до Kubernetes:
+# docker compose up -d, затем bash test_integration.sh
+# Сеть compose обеспечивает DNS по именам сервисов - так же, как
+# Service DNS в Kubernetes (crm обращается к http://gateway:8001).
+services:
+  billing:
+    image: integration/billing:1.0
+    container_name: lab5-billing
+    ports: ["8002:8002"]
+  gateway:
+    image: integration/gateway:1.0
+    container_name: lab5-gateway
+    environment:
+      BILLING_URL: http://billing:8002
+    ports: ["8001:8001"]
+    depends_on: [billing]
+  notification:
+    image: integration/notification:1.0
+    container_name: lab5-notification
+    environment:
+      SEND_DELAY_SEC: "2"
+    ports: ["8003:8003"]
+  crm:
+    image: integration/crm:1.0
+    container_name: lab5-crm
+    environment:
+      GATEWAY_URL: http://gateway:8001
+      NOTIFY_URL: http://notification:8003
+    ports: ["8000:8000"]
+    depends_on: [gateway, notification]

@@ -1,0 +1,52 @@
+# ЛР5. Значения по умолчанию для шаблонов чарта.
+# Образы локальные (собраны через eval $(minikube docker-env) или
+# загружены командой minikube image load), поэтому pullPolicy: Never.
+imagePullPolicy: Never
+
+# Теги образов по именам сервисов. Обновление версии выполняется
+# простой командой с переопределением ключа map:
+#   helm upgrade integration-release helm/integration-chart -n dev --set imageTags.crm=1.1
+# (map-ключ через --set работает надёжно; индекс списка, например
+# services.0.tag, helm превращает в строковый ключ "0" и слияние
+# значений ломается - см. Troubleshooting в README_выполнение.md)
+imageTags:
+  crm: "1.0"
+  gateway: "1.0"
+  billing: "1.0"
+  notification: "1.0"
+
+# Список компонентов: каждый разворачивается отдельным Deployment и
+# обслуживается своим Service. Тег образа берётся из imageTags выше.
+services:
+  - name: crm
+    image: integration/crm
+    port: 8000
+    replicas: 1
+    type: NodePort      # доступ с хоста для тестов
+    nodePort: 30080
+  - name: gateway
+    image: integration/gateway
+    port: 8001
+    replicas: 1
+    type: ClusterIP     # нужен только внутри кластера
+  - name: billing
+    image: integration/billing
+    port: 8002
+    replicas: 1
+    type: ClusterIP     # legacy-система, наружу не публикуется
+  - name: notification
+    image: integration/notification
+    port: 8003
+    replicas: 1
+    type: NodePort
+    nodePort: 30083
+
+# Лимиты ресурсов контейнеров (kubernetes выгоняет поды без запросов
+# при дефиците ресурсов узла; значения подобраны для локального стенда)
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi

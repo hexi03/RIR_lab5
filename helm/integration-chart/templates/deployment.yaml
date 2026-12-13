@@ -1,0 +1,39 @@
+{{- range .Values.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "integration-chart.fullname" $ }}-{{ .name }}
+  labels:
+    app: {{ include "integration-chart.fullname" $ }}-{{ .name }}
+spec:
+  replicas: {{ .replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "integration-chart.fullname" $ }}-{{ .name }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "integration-chart.fullname" $ }}-{{ .name }}
+    spec:
+      containers:
+        - name: {{ .name }}
+          # тег из imageTags по имени сервиса; если ключа нет - .tag из элемента списка
+          image: "{{ .image }}:{{ index $.Values.imageTags .name | default .tag }}"
+          imagePullPolicy: {{ $.Values.imagePullPolicy }}
+          ports:
+            - containerPort: {{ .port }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "integration-chart.fullname" $ }}-urls
+          resources:
+{{ toYaml $.Values.resources | indent 12 }}
+          readinessProbe:
+            httpGet: { path: /health, port: {{ .port }} }
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: {{ .port }} }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+{{- end }}

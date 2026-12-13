@@ -1,0 +1,6 @@
+apiVersion: v2
+name: integration-chart
+description: Helm-чарт интеграционных сервисов ЛР5 (CRM, Gateway, Billing, Notification)
+type: application
+version: 0.1.0
+appVersion: "1.0"
