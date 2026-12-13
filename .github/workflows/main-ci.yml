@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build Docker images (crm, gateway, billing, notification)
-        run: bash app/build_all.sh 1.0
+        run: cd app && bash build_all.sh 1.0
 
       - name: Start services via docker compose
         run: docker compose -f app/docker-compose.yml up -d
